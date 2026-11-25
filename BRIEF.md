@@ -177,7 +177,8 @@ Applies when IN-2 is "machine". §5 (hand soldering) then does not apply; §5a (
   signature of a sequential router. Reference method: PathFinder (McMurchie and Ebeling, 1995). It is small enough to
   write in a compiled language (a Rust core with A* on a grid, present and historical congestion cost, exact net-class
   clearances, several random seeds); Python only reads and writes the board. An interpreted inner loop costs the
-  seeds that make the method work. Parallel grid search on the CPU is enough for a few hundred nets.
+  seeds that make the method work. On a CPU, one process per seed, this was enough for a few
+  hundred connections.
 - **RT-4** Before a run: fixed critical copper first (power, isolation, pairs, antenna, connector breakout), every net in
   exactly one group, a preflight of a few minutes.
 - **RT-5** After every step compare automatically: protected copper unchanged, closed nets still closed, no loose ends
