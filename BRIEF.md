@@ -202,6 +202,8 @@ Applies when IN-2 is "machine". §5 (hand soldering) then does not apply; §5a (
   - first prove the core on a part of the board against the old method, then extend;
   - negative tests for every rule (VF-1): a run with one rule broken must be caught.
   Expect days rather than hours until it is trustworthy, and say what it does not model (return path, length, noise).
+  Ideas (rule profiles with saturating benefit, pull tight and inflate, pressure balance, genetic placement, proof of
+  contradiction, long runs): [docs/board-router.md](docs/board-router.md).
 
 ## 6 Circuit
 
