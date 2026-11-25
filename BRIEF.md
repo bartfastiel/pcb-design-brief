@@ -174,7 +174,10 @@ Applies when IN-2 is "machine". §5 (hand soldering) then does not apply; §5a (
   evidence.
 - **RT-3** Prefer negotiated routing (nets may overlap at first, congestion gets more expensive every round) over
   sequential routing in which every finished net is a wall. "Each net routes alone, together they do not" is the
-  signature of a sequential router.
+  signature of a sequential router. Reference method: PathFinder (McMurchie and Ebeling, 1995). It is small enough to
+  write in a compiled language (a Rust core with A* on a grid, present and historical congestion cost, exact net-class
+  clearances, several random seeds); Python only reads and writes the board. An interpreted inner loop costs the
+  seeds that make the method work. Parallel grid search on the CPU is enough for a few hundred nets.
 - **RT-4** Before a run: fixed critical copper first (power, isolation, pairs, antenna, connector breakout), every net in
   exactly one group, a preflight of a few minutes.
 - **RT-5** After every step compare automatically: protected copper unchanged, closed nets still closed, no loose ends
