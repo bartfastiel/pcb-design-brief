@@ -1,6 +1,6 @@
 # PCB Design Brief
 
-What "done" means for a small-series, hand-soldered PCB with a 3D-printed enclosure, and how an
+What "done" means for a small-series PCB, hand-soldered or machine-assembled, with a 3D-printed enclosure, and how an
 agent (or a person) gets there with as little back-and-forth as possible.
 
 - **MUST / SHOULD / MAY** as in RFC 2119.
@@ -71,7 +71,7 @@ Tools before tokens (details: [docs/automation.md](docs/automation.md)):
 |---|---|---|
 | 1 Intake | intake file | every IN answered or defaulted |
 | 2 Circuit | schematic, calculation table | ERC 0 (errors **and** warnings); every part sized by calculation (§6) |
-| 3 Sourcing | BOM with suppliers | everything orderable, budget holds, otherwise back to 2 |
+| 3 Sourcing | BOM with suppliers, datasheet archive | everything orderable (SO-8), every datasheet archived (DS-1), budget holds, otherwise back to 2 |
 | 4 Layout | PCB, fab files | DRC 0 incl. warnings, schematic parity 0, unconnected 0 |
 | 5 Enclosure | print files | assembly check (§9) and printability check (FDM-8) pass |
 | 6 Review PDF | PDF | complete (§12), every page looked at |
@@ -89,6 +89,12 @@ A later finding that hurts an earlier phase sends the work back there.
 - **PR-5** Look at every render and PDF page yourself before showing it.
 - **PR-6** Save the scripts that produce renders, checks and the PDF next to the design, so the
   whole package rebuilds with one command.
+- **PR-7** Freeze the must-haves before placement. A later wish goes to a list (user, use case, cost it is worth, inside
+  or beside the device, which batch) and never enters a running layout.
+- **PR-8** Change in small steps that each end in a checked, orderable state. Never change platform, part count and
+  layer count in one step.
+- **PR-9** BOM, placement list, test-point map and the pin table for the firmware come from one source and are compared
+  with the netlist by a check.
 
 ## 5 Layout for hand soldering
 
@@ -143,6 +149,44 @@ Applies when IN-2 is "hand".
   same mark at the same corner, so board and paper are matched by turning until the triangles meet. Never rely
   on a connector or module outline for orientation.
 
+## 5b Layout for machine assembly
+
+Applies when IN-2 is "machine". §5 (hand soldering) then does not apply; §5a (labelling) still does where space allows.
+
+- **MA-1** Every layout rule (track, clearance, via, ring, edge, package) has one row in a table: value, source,
+  calculation, distance to the fab limit. A value without a source is a named assumption.
+- **MA-2** Three tiers: fab limit (never used), project minimum (one step above it), target. Local exceptions are named
+  areas with a reason, never a lower global value.
+- **MA-3** Starting values, each to be checked against the chosen fab and the circuit: slow digital signals
+  0.15/0.15 mm, vias 0.45/0.20 mm, 0402 resistors where power and voltage allow, capacitors by effective capacitance
+  at DC bias, land patterns from the datasheet or the KiCad standard, never `_HandSolder`.
+- **MA-4** Size a conductor by what limits it. Temperature rise is only one limit: voltage drop, and matching between
+  parallel loads (LED brightness), can demand more. Use the copper thickness of the actual layer.
+- **MA-5** Supply paths: current density and voltage drop are checked on the filled copper of the routed board,
+  including the holes that vias of other nets punch into a plane. Keep vias out of the main path from the start.
+- **MA-6** Isolation distances hold across layers and through the dielectric, not only within one layer, and are
+  checked again after routing.
+
+## 5c Automatic routing
+
+- **RT-1** Compare at least two routing methods on the same frozen input before improving one of them.
+- **RT-2** The only referee is the independent DRC with filled zones. A router's own count, too many or too few, is no
+  evidence.
+- **RT-3** Prefer negotiated routing (nets may overlap at first, congestion gets more expensive every round) over
+  sequential routing in which every finished net is a wall. "Each net routes alone, together they do not" is the
+  signature of a sequential router.
+- **RT-4** Before a run: fixed critical copper first (power, isolation, pairs, antenna, connector breakout), every net in
+  exactly one group, a preflight of a few minutes.
+- **RT-5** After every step compare automatically: protected copper unchanged, closed nets still closed, no loose ends
+  on closed nets. Otherwise discard the step.
+- **RT-6** Inputs of a run are frozen: no change of generator or rules while it runs.
+- **RT-7** Two runs without progress: stop and locate the cause (where, which class, which layer), then change one
+  thing. Never repeat a run unchanged.
+- **RT-8** Separate placement from routing: route the blocked nets one at a time. Only a net that fails alone points to
+  placement or to a rule.
+- **RT-9** A safety margin inside the tool adds to the rule. Measure the resulting pitch.
+- **RT-10** Long runs watch disk and memory and stop themselves.
+
 ## 6 Circuit
 
 - **CI-1** Calculate voltage, current, power and temperature for every part. Record rating and
@@ -167,6 +211,10 @@ Applies when IN-2 is "hand".
   pin.
 - **CI-6** Every value change is checked against the datasheet again and updates the table.
 - **CI-7** Expensive or hard-to-get parts: reconsider the circuit (§10).
+- **CI-8** Power budget as scenarios (idle, typical, peak, all maxima at once, one fault, cold start without firmware)
+  against the source at its worst cable and temperature. State what only firmware prevents.
+- **CI-9** If the design relies on a tolerance or bin, check that the order code fixes it. Otherwise design for the whole
+  range or add a check at goods-in.
 
 ## 6a Design to cost, during the design
 
@@ -225,6 +273,9 @@ Prices and specifications are inputs to the design, not a list made at the end.
   contacts mate before the data contacts (USB-A, most card edges) power the device when half seated or when the
   socket yields backwards in the case; the enclosure must make "fully seated" the only stable position.
 
+- **EN-7** Antenna, isolation and no-copper areas apply to every copper layer unless the source says otherwise; library
+  footprints often limit them to some layers.
+
 ## 9 Enclosure assembly check
 
 - **AC-1** Assemble everything virtually: enclosure parts, boards, modules, screws, inserts,
@@ -261,6 +312,20 @@ with numbers, and show the result as a picture.
   blue) and the layer with the thinnest features. Numbers and coordinates for the agent, the picture for the
   human. Cross-check once in the slicer: no support generated.
 
+## 9b Verification of the checks
+
+- **VF-1** Every check has a negative test: a deliberately broken copy must fail. A check without one is reported as
+  "not proven".
+- **VF-2** Three results: PASS, FAIL, not checked. "Not checked" never counts as PASS. One command runs everything and
+  prints the table.
+- **VF-3** All severities are counted and reported. "0 errors" beside a hundred warnings is not "0".
+- **VF-4** A limit is never relaxed to turn a check green. Report it with a source; the owner decides.
+- **VF-5** A rule that no longer applies is listed and reviewed, not silently switched off.
+- **VF-6** A status message names the board, the scope of each number (which nets, which checks) and who measured it.
+- **VF-7** A reviewer without the history of the design checks the result before anything is ordered.
+- **VF-8** Mechanical models are compared with the maker's drawing or STEP, with tolerances: state the worst-case
+  margin, not the nominal one. Include cables, bend radius and the tilt of a lid.
+
 ## 10 Sourcing
 
 - **SO-0** APIs first ([docs/sourcing-apis.md](docs/sourcing-apis.md)). Public product pages only for single parts,
@@ -280,6 +345,28 @@ with numbers, and show the result as a picture.
   landed total). Assembly: at least two offers even when hand soldering is planned, so the make-or-buy decision
   is visible.
 
+- **SO-8** Orderable means: the demand of the series (quantity per unit × series + loss) is covered by stock read today
+  at authorised distributors, purchase limits and packaging included. A search hit or "ask the supplier" does not count
+  unless the user confirms an existing channel.
+- **SO-9** Check the **whole** BOM before the layout and again before ordering, kit parts included. A list of known
+  bottlenecks misses the others.
+- **SO-10** A substitute is compared line by line with the datasheet: pins, land, limits, behaviour at the operating
+  point (light load, dimming, cold start), then approvals.
+
+### Datasheet archive
+
+- **DS-1** Download the datasheet of **every** part in the BOM, plus errata, application notes, land pattern and 3D
+  model where a design decision rests on them. Do it in phase 3, before the layout uses a value (permission: IN-9).
+- **DS-2** Source: the manufacturer's site first, an authorised distributor second. The exact order code, not a sibling
+  part. Record per file: part number, manufacturer, title, revision and date, URL, retrieval date, SHA-256, size.
+- **DS-3** Verify each file: it opens as the expected type (a saved login or error page named `.pdf` is the usual
+  trap), it covers the order code, it is the current revision.
+- **DS-4** Every number taken from a datasheet cites file, revision and page. A part whose datasheet is missing or
+  behind an account is listed as open with what is needed.
+- **DS-5** Datasheets are copyrighted: keep them in a private archive or an ignored folder. A public repository holds
+  only the manifest (DS-2), never the files, unless the licence allows it.
+- **DS-6** Before ordering, compare the archive with the BOM: every part covered, no orphan files, hashes match.
+
 ## 11 Deliverables
 
 - KiCad schematic and PCB, plus the generator script if one is used
@@ -287,6 +374,7 @@ with numbers, and show the result as a picture.
 - enclosure print files (STL or 3MF) and their source (SCAD, STEP, …)
 - the review PDF
 - calculation table and supplier data with retrieval date
+- the datasheet manifest (DS-2), and the archive itself where it may be kept
 - for hand assembly, always and not on request: the assembly sheet, the bag labels and the commissioning test
   table (§12a)
 
@@ -431,6 +519,9 @@ Layout details and the reasoning behind each rule: [docs/assembly-documents.md](
 - **CO-1** Short answers. Mark uncertainty as uncertain. Name open points explicitly
   ("RSSI not measured yet").
 - **CO-2** Report deviations from this brief by rule ID with the reason.
+- **CO-4** Reports separate measured, calculated, assumed and not checked, and list deviations.
+- **CO-5** With several agents: a narrow written brief and a hand-over file; check the one number that matters before
+  passing a result on; replace an agent whose context has grown large.
 - **CO-3** Prose in the user's language; code, logs and file names in English. Units and decimal
   separator per locale.
 
@@ -439,7 +530,9 @@ Layout details and the reasoning behind each rule: [docs/assembly-documents.md](
 - [ ] intake complete, overrides recorded
 - [ ] ERC, DRC, parity, unconnected: 0, warnings included
 - [ ] calculation table complete, every part within CI-2
-- [ ] all parts orderable, cost within budget
+- [ ] all parts orderable for the whole series (SO-8, SO-9), cost within budget
+- [ ] datasheet archive complete and matching the BOM (DS-6)
+- [ ] every check has a passing negative test (VF-1), nothing "not checked" unless it needs the physical world
 - [ ] enclosure assembly check passes (AC-1 … AC-5), printability PASS for every printed part (FDM-8)
 - [ ] every derived image and the PDF regenerated from the current sources and looked at
 - [ ] review PDF complete per §12, no open items except physical ones
