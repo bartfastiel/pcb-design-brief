@@ -190,6 +190,18 @@ Applies when IN-2 is "machine". §5 (hand soldering) then does not apply; §5a (
   placement or to a rule.
 - **RT-9** A safety margin inside the tool adds to the rule. Measure the resulting pitch.
 - **RT-10** Long runs watch disk and memory and stop themselves.
+- **RT-11** When ready-made routers fail on the project's own rules, the agent MAY write a router for exactly this board,
+  in a compiled language such as Rust. Try ready-made ones first (RT-1). The point is not a better general router but
+  a small one that knows this board:
+  - rules it must obey are part of the model, not checked afterwards: net classes, local exceptions, isolation,
+    keep-outs per layer, protected current paths, locked copper;
+  - split the work: a tool in KiCad's Python exports the board and writes tracks back, the compiled core only searches;
+  - negotiate (RT-3): route all nets with overlaps allowed, raise the price of contested places, repeat until none are left;
+  - several random seeds in parallel; keep the best by the referee (RT-2), not by the core's own score;
+  - leave out what stays fixed anyway (pairs, power, antenna): it belongs to the scaffold (RT-4);
+  - first prove the core on a part of the board against the old method, then extend;
+  - negative tests for every rule (VF-1): a run with one rule broken must be caught.
+  Expect days rather than hours until it is trustworthy, and say what it does not model (return path, length, noise).
 
 ## 6 Circuit
 
